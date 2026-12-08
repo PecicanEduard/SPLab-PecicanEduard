@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Music Festival Manager</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; padding: 0 15px; background: #f7f9fc; }
+        .card { background: white; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+        input, select, button { padding: 8px; margin: 4px 0; }
+        button { cursor: pointer; background: #2563eb; color: white; border: none; border-radius: 4px; }
+        button:hover { background: #1d4ed8; }
+        pre { background: #1e293b; color: #e2e8f0; padding: 12px; border-radius: 6px; overflow-x: auto; }
+        #sseLog { color: #059669; font-weight: bold; }
+    </style>
+</head>
+<body>
+<h1>Music Festival & Stage Lineup Manager</h1>
+
+<div class="card">
+    <h3>Live Server Notifications (Observer SSE)</h3>
+    <button onclick="connectSse()">Connect Live Stream</button>
+    <div id="sseLog"></div>
+</div>
+
+<div class="card">
+    <h3>1. Create Festival (&lt;add&gt;)</h3>
+    <input id="festName" placeholder="Festival Name (e.g. Electric Castle)">
+    <input id="festLoc" placeholder="Location (e.g. Bontida)">
+    <button onclick="createFestival()">Create Festival</button>
+</div>
+
+<div class="card">
+    <h3>2. Add Stage to Festival (&lt;add&gt;)</h3>
+    <input id="stageFestId" type="number" placeholder="Festival ID">
+    <input id="stageTitle" placeholder="Stage Name (e.g. Main Stage)">
+    <button onclick="addStage()">Add Stage</button>
+</div>
+
+<div class="card">
+    <h3>3. Add Element to Stage (&lt;add&gt;)</h3>
+    <input id="elFestId" type="number" placeholder="Festival ID">
+    <input id="elStageId" type="number" placeholder="Stage ID">
+    <select id="elType" onchange="toggleFields()">
+        <option value="performance">Performance (Artist)</option>
+        <option value="banner">Stage Banner (Proxy)</option>
+        <option value="techSpec">Tech Spec</option>
+    </select>
+    <div id="perfFields">
+        <input id="artistName" placeholder="Artist Name">
+        <input id="duration" type="number" placeholder="Duration (mins)">
+        <input id="cost" type="number" placeholder="Cost ($)">
+    </div>
+    <div id="singleField" style="display:none;">
+        <input id="textOrUrl" placeholder="Banner URL or Tech Spec description">
+    </div>
+    <button onclick="addElement()">Add Element</button>
+</div>
+
+<div class="card">
+    <h3>4. Inspect Tree Structure (&lt;view&gt; &amp; &lt;summary&gt;)</h3>
+    <input id="viewFestId" type="number" placeholder="Festival ID">
+    <button onclick="loadAll()">List All Festivals (JSON)</button>
+    <button onclick="viewTree()">View Lineup Tree (&lt;view&gt;)</button>
+    <button onclick="viewSummary()">View Summary (&lt;summary&gt;)</button>
+    <pre id="output">Results will appear here...</pre>
+</div>
+
+<script>
+    function toggleFields() {
+        const type = document.getElementById('elType').value;
+        document.getElementById('perfFields').style.display = type === 'performance' ? 'block' : 'none';
+        document.getElementById('singleField').style.display = type !== 'performance' ? 'block' : 'none';
+    }
+
+    function connectSse() {
+        const source = new EventSource('/festivals-sse');
+        document.getElementById('sseLog').innerHTML += 'Connected to SSE stream.<br>';
+        source.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            document.getElementById('sseLog').innerHTML += '[EVENT] ' + data.message + '<br>';
+        };
+    }
+
+    async function createFestival() {
+        const name = document.getElementById('festName').value;
+        const location = document.getElementById('festLoc').value;
+        const res = await fetch('/festivals', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, location })
+        });
+        document.getElementById('output').textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function addStage() {
+        const id = document.getElementById('stageFestId').value;
+        const title = document.getElementById('stageTitle').value;
+        const res = await fetch(`/festivals/${id}/stages`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'stage', title })
+        });
+        document.getElementById('output').textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function addElement() {
+        const festId = document.getElementById('elFestId').value;
+        const stageId = document.getElementById('elStageId').value;
+        const type = document.getElementById('elType').value;
+        let payload = { type };
+        if (type === 'performance') {
+            payload.artistName = document.getElementById('artistName').value;
+            payload.durationMinutes = parseInt(document.getElementById('duration').value || 0);
+            payload.cost = parseFloat(document.getElementById('cost').value || 0);
+        } else if (type === 'banner') {
+            payload.url = document.getElementById('textOrUrl').value;
+        } else {
+            payload.description = document.getElementById('textOrUrl').value;
+        }
+        const res = await fetch(`/festivals/${festId}/stages/${stageId}/elements`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        document.getElementById('output').textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function loadAll() {
+        const res = await fetch('/festivals');
+        document.getElementById('output').textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function viewTree() {
+        const id = document.getElementById('viewFestId').value;
+        const res = await fetch(`/festivals/${id}/view`);
+        const lines = await res.json();
+        document.getElementById('output').textContent = lines.join('\n');
+    }
+
+    async function viewSummary() {
+        const id = document.getElementById('viewFestId').value;
+        const res = await fetch(`/festivals/${id}/summary`);
+        document.getElementById('output').textContent = JSON.stringify(await res.json(), null, 2);
+    }
+</script>
+</body>
+</html>

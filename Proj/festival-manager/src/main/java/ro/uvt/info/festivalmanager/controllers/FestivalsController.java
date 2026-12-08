@@ -6,6 +6,7 @@ import ro.uvt.info.festivalmanager.commands.*;
 import ro.uvt.info.festivalmanager.models.Element;
 import ro.uvt.info.festivalmanager.models.Festival;
 import ro.uvt.info.festivalmanager.models.Stage;
+import ro.uvt.info.festivalmanager.observers.FestivalSubject;
 import ro.uvt.info.festivalmanager.services.FestivalsService;
 
 import java.util.List;
@@ -16,10 +17,12 @@ import java.util.Map;
 public class FestivalsController {
 
     private final FestivalsService festivalsService;
+    private final FestivalSubject festivalSubject;
 
     @Autowired
-    public FestivalsController(FestivalsService festivalsService) {
+    public FestivalsController(FestivalsService festivalsService, FestivalSubject festivalSubject) {
         this.festivalsService = festivalsService;
+        this.festivalSubject = festivalSubject;
     }
 
     @GetMapping
@@ -34,17 +37,29 @@ public class FestivalsController {
 
     @PostMapping
     public Festival createFestival(@RequestBody Festival festival) {
-        return new CreateFestivalCommand(festivalsService, festival).execute();
+        Festival created = new CreateFestivalCommand(festivalsService, festival).execute();
+        if (created != null) {
+            festivalSubject.notifyObservers("Festival created: [" + created.getId() + "] " + created.getName());
+        }
+        return created;
     }
 
     @PostMapping("/{id}/stages")
     public Festival addStage(@PathVariable Long id, @RequestBody Stage stage) {
-        return new AddStageCommand(festivalsService, id, stage.getTitle()).execute();
+        Festival updated = new AddStageCommand(festivalsService, id, stage.getTitle()).execute();
+        if (updated != null) {
+            festivalSubject.notifyObservers("Stage '" + stage.getTitle() + "' added to Festival #" + id);
+        }
+        return updated;
     }
 
     @PostMapping("/{id}/stages/{stageId}/elements")
     public Festival addElementToStage(@PathVariable Long id, @PathVariable Long stageId, @RequestBody Element element) {
-        return new AddElementToStageCommand(festivalsService, id, stageId, element).execute();
+        Festival updated = new AddElementToStageCommand(festivalsService, id, stageId, element).execute();
+        if (updated != null) {
+            festivalSubject.notifyObservers("New element added to Stage #" + stageId + " (Festival #" + id + ")");
+        }
+        return updated;
     }
 
     @GetMapping("/{id}/view")
@@ -59,6 +74,8 @@ public class FestivalsController {
 
     @DeleteMapping("/{id}")
     public String deleteFestival(@PathVariable Long id) {
-        return new DeleteFestivalCommand(festivalsService, id).execute();
+        String res = new DeleteFestivalCommand(festivalsService, id).execute();
+        festivalSubject.notifyObservers(res);
+        return res;
     }
 }
