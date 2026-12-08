@@ -1,0 +1,21 @@
+Individual Project Proposal: Music Festival & Stage Lineup Manager
+
+1. Overview & Domain Model (Tree Structure)
+The application manages the hierarchical structure of music festivals using the Composite Design Pattern:
+- Festival (Root): Represents an event with a title, location, and organizers.
+- Stage / Day (Composite Node): Represents a stage or festival day that can contain sub-stages/time-blocks or leaf elements.
+- Leaf Elements:
+  * Performance: Artist/band name, duration (minutes), and booking cost ($).
+  * StageBanner: Promotional poster/visuals loaded lazily using the Proxy Pattern.
+  * TechSpec: Sound and lighting equipment requirements table.
+
+2. Core Functionalities
+- <add>: REST endpoints (POST) to create festivals, add stages, and append performances or technical specs to the tree structure, decoupled via the Command Pattern and broadcasting real-time updates via Observer (SSE).
+- <view>: Retrieve and render the full hierarchical lineup of a festival in both JSON format (REST GET) and a lightweight HTML/JS web interface using the Visitor Pattern.
+- <summary>: Compute aggregated statistics across the entire festival tree using a SummaryVisitor (total number of performances, total duration in minutes, and total artist budget in $).
+
+3. Tech Stack & Architecture
+- Backend: Java 25, Spring Boot (RESTful API, Dependency Injection, Request Logging Filter)
+- Persistence: Spring Data JPA with H2 Database and Repository Adapter abstraction
+- Frontend: Lightweight HTML5 + Vanilla JavaScript interface with Server-Sent Events (SSE)
+- Design Patterns Applied: Composite, Proxy, Strategy, Visitor, Command, Chain of Responsibility, Adapter, Observer.
